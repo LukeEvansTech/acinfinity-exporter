@@ -4,9 +4,9 @@ import logging
 import os
 import signal
 import sys
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from prometheus_client import generate_latest, CONTENT_TYPE_LATEST, REGISTRY
+from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest
 
 from .client import ACInfinityClient
 from .collector import ACInfinityCollector
@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 class MetricsHandler(BaseHTTPRequestHandler):
     """HTTP handler for /metrics and /health endpoints."""
 
+    # pylint: disable-next=redefined-builtin
     def log_message(self, format: str, *args) -> None:
         """Override to use logging module."""
         logger.debug("%s - %s", self.address_string(), format % args)
@@ -39,7 +40,7 @@ class MetricsHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(output)))
             self.end_headers()
             self.wfile.write(output)
-        except Exception as e:
+        except Exception as e:  # pylint: disable=broad-exception-caught
             logger.exception("Error generating metrics")
             self.send_error(500, str(e))
 

@@ -2,7 +2,6 @@
 
 import pytest
 from prometheus_client import REGISTRY, Gauge
-
 from src import metrics
 from src.collector import ACInfinityCollector, scale_value
 

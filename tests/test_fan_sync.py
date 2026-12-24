@@ -4,7 +4,6 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
-
 from src.fan_sync import ACInfinityFanSync, FanConfig, SyncConfig
 
 from .fakes import FakeSession, raw_reply, reply

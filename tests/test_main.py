@@ -9,7 +9,6 @@ import urllib.request
 from http.server import HTTPServer
 
 import pytest
-
 from src import metrics
 from src.main import MetricsHandler, get_env_var
 
@@ -33,7 +32,8 @@ def test_endpoints(base_url):
     with urllib.request.urlopen(f"{base_url}/health") as response:
         assert response.read() == b"OK"
     with pytest.raises(urllib.error.HTTPError) as error:
-        urllib.request.urlopen(f"{base_url}/nope")
+        with urllib.request.urlopen(f"{base_url}/nope"):
+            pass
     assert error.value.code == 404
 
 

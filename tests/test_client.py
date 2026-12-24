@@ -2,7 +2,6 @@
 
 import pytest
 import requests
-
 from src.client import ACInfinityClient
 
 from .fakes import FakeSession, raw_reply, reply
