@@ -83,32 +83,32 @@ def main() -> None:
     client = ACInfinityClient(email, password)
     collector = ACInfinityCollector(client, poll_interval)
 
-    # Initial authentication
-    if not client.authenticate():
-        logger.error("Initial authentication failed")
-        sys.exit(1)
-
-    # Start collector
-    collector.start()
-
-    # Do initial collection
-    collector.collect()
-
-    # Start HTTP server
-    server = HTTPServer(("0.0.0.0", port), MetricsHandler)
-    logger.info("HTTP server listening on port %d", port)
-
-    # Handle shutdown signals
+    # Handle shutdown signals from here on, since start-up can take a minute
     def shutdown(signum, frame):
         logger.info("Received signal %d, shutting down", signum)
-        # server.shutdown() waits for serve_forever, which this handler has
-        # interrupted on the same thread, so calling it here would deadlock.
+        # server.shutdown() would deadlock here: it waits for serve_forever,
+        # which this handler has interrupted on the same thread.
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, shutdown)
     signal.signal(signal.SIGINT, shutdown)
 
     try:
+        # Initial authentication
+        if not client.authenticate():
+            logger.error("Initial authentication failed")
+            sys.exit(1)
+
+        # Start collector
+        collector.start()
+
+        # Do initial collection
+        collector.collect()
+
+        # Start HTTP server
+        server = HTTPServer(("0.0.0.0", port), MetricsHandler)
+        logger.info("HTTP server listening on port %d", port)
+
         server.serve_forever()
     except KeyboardInterrupt:
         pass

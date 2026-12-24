@@ -24,8 +24,9 @@ def fixture_base_url():
     server.server_close()
 
 
-def test_endpoints(base_url):
+def test_endpoints(base_url, monkeypatch):
     """/metrics serves the gauges, /health answers, anything else is a 404."""
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
     metrics.last_scrape_success.set(1)
     with urllib.request.urlopen(f"{base_url}/metrics") as response:
         assert b"acinfinity_last_scrape_success 1.0" in response.read()
@@ -51,13 +52,21 @@ def test_a_default_is_used_for_an_unset_variable(monkeypatch):
     assert get_env_var("METRICS_PORT", "8000") == "8000"
 
 
-def test_sigterm_stops_the_exporter():
+@pytest.mark.parametrize(
+    "stub",
+    [
+        "HTTPServer.service_actions = stop",
+        "ACInfinityClient.authenticate = stop",
+    ],
+    ids=["while-serving", "while-logging-in"],
+)
+def test_sigterm_stops_the_exporter(stub):
     """The exporter must exit on SIGTERM instead of waiting to be killed.
 
     It runs in a child process because the failure is a deadlock. The signal is
-    sent from inside serve_forever, where a real one always arrives.
+    sent from inside the call it should interrupt.
     """
-    script = """
+    script = f"""
 import os, signal
 from http.server import HTTPServer
 from src import main
@@ -65,7 +74,8 @@ from src.client import ACInfinityClient
 
 ACInfinityClient.authenticate = lambda self: True
 ACInfinityClient.get_devices = lambda self: []
-HTTPServer.service_actions = lambda self: os.kill(os.getpid(), signal.SIGTERM)
+stop = lambda self: os.kill(os.getpid(), signal.SIGTERM)
+{stub}
 main.main()
 """
     env = {
@@ -73,11 +83,12 @@ main.main()
         "ACINFINITY_EMAIL": "me@example.com",
         "ACINFINITY_PASSWORD": "x",
         "METRICS_PORT": "0",
+        "LOG_LEVEL": "INFO",
     }
     result = subprocess.run(
         [sys.executable, "-c", script],
         env=env,
-        timeout=15,
+        timeout=60,
         capture_output=True,
         text=True,
         check=False,
