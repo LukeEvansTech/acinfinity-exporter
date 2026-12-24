@@ -129,6 +129,7 @@ class ACInfinityCollector:
         self._thread: threading.Thread | None = None
         self._tracked_labels: dict[str, set[tuple]] = {
             "controller": set(),
+            "controller_version": set(),
             "device": set(),
             **{key: set() for key in SENSOR_GAUGES},
         }
@@ -244,13 +245,14 @@ class ACInfinityCollector:
             firmware_version = device.get("firmwareVersion", "unknown")
             hardware_version = device.get("hardwareVersion", "unknown")
             wifi_name = device.get("wifiName", "unknown")
-            metrics.controller_version_info.labels(
-                controller_id,
-                controller_name,
+            version_labels = (
+                *labels,
                 firmware_version,
                 hardware_version,
                 wifi_name,
-            ).set(1)
+            )
+            current["controller_version"].add(version_labels)
+            metrics.controller_version_info.labels(*version_labels).set(1)
 
             # Process ports (connected devices); standalone fans report null
             ports = device_info_data.get("ports") or []
@@ -319,6 +321,11 @@ class ACInfinityCollector:
             metrics.controller_humidity_trend,
             metrics.controller_mode,
             metrics.controller_last_seen,
+        )
+        self._clear_stale_metrics(
+            current["controller_version"],
+            "controller_version",
+            metrics.controller_version_info,
         )
         self._clear_stale_metrics(
             current["device"],

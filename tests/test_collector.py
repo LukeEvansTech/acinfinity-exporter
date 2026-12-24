@@ -185,3 +185,19 @@ def test_a_payload_that_cannot_be_read_fails_the_scrape_but_not_the_exporter():
         results.append(sample("last_scrape_success"))
 
     assert results == [1, 0, 0, 1]
+
+
+def test_a_firmware_update_replaces_the_version_series():
+    """Two version series per controller would break joins on controller_id."""
+    old, new = controller(), controller()
+    old["firmwareVersion"], new["firmwareVersion"] = "1.0", "1.1"
+    collect([old], [new])
+
+    labels = {
+        "controller_id": "c1",
+        "controller_name": "Tent",
+        "hardware_version": "unknown",
+        "wifi_name": "unknown",
+    }
+    assert sample("controller_version_info", firmware_version="1.1", **labels) == 1
+    assert sample("controller_version_info", firmware_version="1.0", **labels) is None
