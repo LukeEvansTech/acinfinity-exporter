@@ -100,8 +100,9 @@ def main() -> None:
     # Handle shutdown signals
     def shutdown(signum, frame):
         logger.info("Received signal %d, shutting down", signum)
-        collector.stop()
-        server.shutdown()
+        # server.shutdown() waits for serve_forever, which this handler has
+        # interrupted on the same thread, so calling it here would deadlock.
+        raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, shutdown)
     signal.signal(signal.SIGINT, shutdown)

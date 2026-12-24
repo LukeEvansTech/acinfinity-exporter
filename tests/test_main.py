@@ -1,5 +1,8 @@
 """Tests for the HTTP endpoints and the environment handling."""
 
+import os
+import subprocess
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -46,3 +49,39 @@ def test_a_default_is_used_for_an_unset_variable(monkeypatch):
     """Optional variables fall back."""
     monkeypatch.delenv("METRICS_PORT", raising=False)
     assert get_env_var("METRICS_PORT", "8000") == "8000"
+
+
+def test_sigterm_stops_the_exporter():
+    """The exporter must exit on SIGTERM instead of waiting to be killed.
+
+    It runs in a child process because the failure is a deadlock. The signal is
+    sent from inside serve_forever, where a real one always arrives.
+    """
+    script = """
+import os, signal
+from http.server import HTTPServer
+from src import main
+from src.client import ACInfinityClient
+
+ACInfinityClient.authenticate = lambda self: True
+ACInfinityClient.get_devices = lambda self: []
+HTTPServer.service_actions = lambda self: os.kill(os.getpid(), signal.SIGTERM)
+main.main()
+"""
+    env = {
+        **os.environ,
+        "ACINFINITY_EMAIL": "me@example.com",
+        "ACINFINITY_PASSWORD": "x",
+        "METRICS_PORT": "0",
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        env=env,
+        timeout=15,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "Exporter stopped" in result.stderr
