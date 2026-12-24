@@ -200,3 +200,17 @@ def test_a_firmware_update_replaces_the_version_series():
     }
     assert sample("controller_version_info", firmware_version="1.1", **labels) == 1
     assert sample("controller_version_info", firmware_version="1.0", **labels) is None
+
+
+def test_a_bad_controller_does_not_hide_the_others_or_leave_old_series():
+    """One unreadable entry fails the scrape, but the rest is still collected."""
+    bad = {"devId": "c0", "devName": "Bad", "deviceInfo": None}
+    old, new = controller(humidity=5000), controller(humidity=6000)
+    old["firmwareVersion"], new["firmwareVersion"] = "1.0", "1.1"
+    collect([old], [bad, new])
+
+    labels = {"controller_id": "c1", "controller_name": "Tent"}
+    assert sample("controller_humidity_percent", **labels) == 60
+    assert sample("last_scrape_success") == 0
+    labels |= {"hardware_version": "unknown", "wifi_name": "unknown"}
+    assert sample("controller_version_info", firmware_version="1.0", **labels) is None
