@@ -168,6 +168,17 @@ class ACInfinityCollector:
         self._tracked_labels[tracked_key] = current_labels
 
     def collect(self) -> None:
+        """Collect once; a failure is logged and marks the scrape as failed."""
+        try:
+            self._collect()
+        except Exception:  # pylint: disable=broad-exception-caught
+            # An escaping exception would end the polling thread for good while
+            # /metrics went on serving the last values as a successful scrape.
+            logger.exception("Error during collection")
+            metrics.last_scrape_success.set(0)
+            metrics.last_scrape_timestamp.set(time.time())
+
+    def _collect(self) -> None:
         """Collect metrics from AC Infinity API."""
         logger.debug("Starting metrics collection")
         start_time = time.time()

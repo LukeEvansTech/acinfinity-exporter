@@ -172,3 +172,16 @@ def test_an_empty_answer_marks_the_scrape_as_failed():
     collect([controller()], [])
 
     assert sample("last_scrape_success") == 0
+
+
+def test_a_payload_that_cannot_be_read_fails_the_scrape_but_not_the_exporter():
+    """The polling thread must outlive a bad payload and say that it failed."""
+    good = [controller(humidity=5000)]
+    collector = ACInfinityCollector(StubClient(good, [None], TypeError("bad"), good))
+
+    results = []
+    for _ in range(4):
+        collector.collect()
+        results.append(sample("last_scrape_success"))
+
+    assert results == [1, 0, 0, 1]
