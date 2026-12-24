@@ -92,7 +92,7 @@ class ACInfinityClient:
                 )
                 return []
 
-            devices = data.get("data", [])
+            devices = data.get("data") or []
             logger.debug("Retrieved %d devices", len(devices))
             return devices
 

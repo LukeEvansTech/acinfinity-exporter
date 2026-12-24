@@ -87,8 +87,9 @@ def test_get_devices_renews_an_expired_token():
         reply(status=503),
         raw_reply("not json"),
         requests.Timeout("slow"),
+        reply(None),
     ],
-    ids=["api-error", "http-503", "not-json", "timeout"],
+    ids=["api-error", "http-503", "not-json", "timeout", "null-list"],
 )
 def test_get_devices_returns_nothing_on_failure(answer):
     """A failed fetch is an empty list, never an exception."""
