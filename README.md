@@ -119,6 +119,15 @@ scrape_configs:
 docker build -t acinfinity-exporter .
 ```
 
+## Running the tests
+
+The tests run offline: every API call is answered by a fake session, so they need no account, token or controller.
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ## Fan Sync Controller
 
 The fan sync controller automatically keeps intake fan speed synchronized to a percentage of exhaust fan speed, creating a slight positive pressure bias.

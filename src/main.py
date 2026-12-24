@@ -4,9 +4,9 @@ import logging
 import os
 import signal
 import sys
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from prometheus_client import generate_latest, CONTENT_TYPE_LATEST, REGISTRY
+from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest
 
 from .client import ACInfinityClient
 from .collector import ACInfinityCollector
@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 class MetricsHandler(BaseHTTPRequestHandler):
     """HTTP handler for /metrics and /health endpoints."""
 
+    # pylint: disable-next=redefined-builtin
     def log_message(self, format: str, *args) -> None:
         """Override to use logging module."""
         logger.debug("%s - %s", self.address_string(), format % args)
@@ -39,7 +40,7 @@ class MetricsHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(output)))
             self.end_headers()
             self.wfile.write(output)
-        except Exception as e:
+        except Exception as e:  # pylint: disable=broad-exception-caught
             logger.exception("Error generating metrics")
             self.send_error(500, str(e))
 
@@ -82,31 +83,32 @@ def main() -> None:
     client = ACInfinityClient(email, password)
     collector = ACInfinityCollector(client, poll_interval)
 
-    # Initial authentication
-    if not client.authenticate():
-        logger.error("Initial authentication failed")
-        sys.exit(1)
-
-    # Start collector
-    collector.start()
-
-    # Do initial collection
-    collector.collect()
-
-    # Start HTTP server
-    server = HTTPServer(("0.0.0.0", port), MetricsHandler)
-    logger.info("HTTP server listening on port %d", port)
-
-    # Handle shutdown signals
+    # Handle shutdown signals from here on, since start-up can take a minute
     def shutdown(signum, frame):
         logger.info("Received signal %d, shutting down", signum)
-        collector.stop()
-        server.shutdown()
+        # server.shutdown() would deadlock here: it waits for serve_forever,
+        # which this handler has interrupted on the same thread.
+        raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, shutdown)
     signal.signal(signal.SIGINT, shutdown)
 
     try:
+        # Initial authentication
+        if not client.authenticate():
+            logger.error("Initial authentication failed")
+            sys.exit(1)
+
+        # Start collector
+        collector.start()
+
+        # Do initial collection
+        collector.collect()
+
+        # Start HTTP server
+        server = HTTPServer(("0.0.0.0", port), MetricsHandler)
+        logger.info("HTTP server listening on port %d", port)
+
         server.serve_forever()
     except KeyboardInterrupt:
         pass

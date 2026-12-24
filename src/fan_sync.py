@@ -95,7 +95,7 @@ class ACInfinityFanSync:
             logger.error("Authentication request failed: %s", e)
             return False
 
-    def get_devices(self) -> list[dict[str, Any]]:
+    def get_devices(self, reauthenticate: bool = True) -> list[dict[str, Any]]:
         """Fetch all devices from AC Infinity API."""
         if not self.token:
             if not self.authenticate():
@@ -109,11 +109,11 @@ class ACInfinityFanSync:
                 timeout=30,
             )
 
-            if response.status_code == 401:
+            if response.status_code == 401 and reauthenticate:
                 logger.warning("Token expired, re-authenticating")
                 if not self.authenticate():
                     return []
-                return self.get_devices()
+                return self.get_devices(reauthenticate=False)
 
             response.raise_for_status()
             data = response.json()
@@ -178,7 +178,9 @@ class ACInfinityFanSync:
             return None
 
     # pylint: disable-next=too-many-return-statements
-    def set_device_speed(self, controller_id: str, port: int, speed: int) -> bool:
+    def set_device_speed(
+        self, controller_id: str, port: int, speed: int, reauthenticate: bool = True
+    ) -> bool:
         """Set the speed of a device.
 
         This sets the device to ON mode with the specified speed.
@@ -246,11 +248,13 @@ class ACInfinityFanSync:
                 timeout=30,
             )
 
-            if response.status_code == 401:
+            if response.status_code == 401 and reauthenticate:
                 logger.warning("Token expired during set, re-authenticating")
                 if not self.authenticate():
                     return False
-                return self.set_device_speed(controller_id, port, speed)
+                return self.set_device_speed(
+                    controller_id, port, speed, reauthenticate=False
+                )
 
             response.raise_for_status()
             data = response.json()

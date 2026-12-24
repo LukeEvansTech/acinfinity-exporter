@@ -16,6 +16,7 @@ Status: active, last commit 2026-07-07.
 - `src/collector.py` — Prometheus metric collection
 - `src/metrics.py` — metric definitions
 - `src/fan_sync.py` — fan sync controller (run via `python -m src.fan_sync`)
+- `tests/` — offline pytest suite; `tests/fakes.py` stands in for the API
 - `Dockerfile` — build/runtime image
 - `docs/` — zensical documentation source (published to GitHub Pages)
 - `deploy/` — deployment configs
@@ -29,6 +30,7 @@ Set via environment variables: `ACINFINITY_EMAIL`, `ACINFINITY_PASSWORD` (requir
 
 ```text
 pip install -r requirements.txt
+python -m pytest            # offline tests (pip install -r requirements-dev.txt)
 python -m src.main          # run exporter
 python -m src.fan_sync       # run fan sync controller
 docker build -t acinfinity-exporter .

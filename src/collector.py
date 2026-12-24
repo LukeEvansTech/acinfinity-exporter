@@ -129,6 +129,7 @@ class ACInfinityCollector:
         self._thread: threading.Thread | None = None
         self._tracked_labels: dict[str, set[tuple]] = {
             "controller": set(),
+            "controller_version": set(),
             "device": set(),
             **{key: set() for key in SENSOR_GAUGES},
         }
@@ -168,6 +169,17 @@ class ACInfinityCollector:
         self._tracked_labels[tracked_key] = current_labels
 
     def collect(self) -> None:
+        """Collect once; a failure is logged and marks the scrape as failed."""
+        try:
+            self._collect()
+        except Exception:  # pylint: disable=broad-exception-caught
+            # An escaping exception would end the polling thread for good while
+            # /metrics went on serving the last values as a successful scrape.
+            logger.exception("Error during collection")
+            metrics.last_scrape_success.set(0)
+            metrics.last_scrape_timestamp.set(time.time())
+
+    def _collect(self) -> None:
         """Collect metrics from AC Infinity API."""
         logger.debug("Starting metrics collection")
         start_time = time.time()
@@ -182,119 +194,13 @@ class ACInfinityCollector:
 
         current: dict[str, set[tuple]] = {key: set() for key in self._tracked_labels}
 
+        success = 1
         for device in devices:
-            controller_id = str(device.get("devId", ""))
-            controller_name = device.get("devName", "Unknown")
-            device_info_data = device.get("deviceInfo", {})
-
-            if not controller_id:
-                continue
-
-            labels = (controller_id, controller_name)
-            current["controller"].add(labels)
-
-            # Controller info metric
-            metrics.controller_info.labels(*labels).set(1)
-
-            # Controller temperature (divide by 100 for Celsius)
-            temp = device_info_data.get("temperature")
-            if temp is not None:
-                metrics.controller_temperature.labels(*labels).set(temp / 100)
-
-            # Controller humidity (divide by 100 for percentage)
-            humidity = device_info_data.get("humidity")
-            if humidity is not None:
-                metrics.controller_humidity.labels(*labels).set(humidity / 100)
-
-            # Controller VPD (divide by 100 for kPa); the API key is "vpdnums"
-            vpd = device_info_data.get("vpdnums")
-            if vpd is not None:
-                metrics.controller_vpd.labels(*labels).set(vpd / 100)
-
-            # Temperature trend (0=stable, 1=rising, 2=falling)
-            t_trend = device_info_data.get("tTrend")
-            if t_trend is not None:
-                metrics.controller_temperature_trend.labels(*labels).set(t_trend)
-
-            # Humidity trend (0=stable, 1=rising, 2=falling)
-            h_trend = device_info_data.get("hTrend")
-            if h_trend is not None:
-                metrics.controller_humidity_trend.labels(*labels).set(h_trend)
-
-            # Controller mode
-            cur_mode = device_info_data.get("curMode")
-            if cur_mode is not None:
-                metrics.controller_mode.labels(*labels).set(cur_mode)
-
-            # Last seen timestamp - use current time when we successfully get data
-            metrics.controller_last_seen.labels(*labels).set(start_time)
-
-            # Version info (firmware, hardware, wifi)
-            firmware_version = device.get("firmwareVersion", "unknown")
-            hardware_version = device.get("hardwareVersion", "unknown")
-            wifi_name = device.get("wifiName", "unknown")
-            metrics.controller_version_info.labels(
-                controller_id,
-                controller_name,
-                firmware_version,
-                hardware_version,
-                wifi_name,
-            ).set(1)
-
-            # Process ports (connected devices); standalone fans report null
-            ports = device_info_data.get("ports") or []
-            for port_data in ports:
-                port_num = str(port_data.get("port", ""))
-                port_name = port_data.get("portName", "Unknown")
-
-                if not port_num:
-                    continue
-
-                port_labels = (controller_id, port_num, port_name)
-                current["device"].add(port_labels)
-
-                metrics.device_info.labels(*port_labels).set(1)
-
-                # Device speed (speak field, 0-10)
-                speed = port_data.get("speak")
-                if speed is not None:
-                    metrics.device_speed.labels(*port_labels).set(speed)
-
-                # Device online status
-                online = port_data.get("online")
-                if online is not None:
-                    metrics.device_online.labels(*port_labels).set(1 if online else 0)
-
-                # Device state
-                state = port_data.get("state")
-                if state is not None:
-                    metrics.device_state.labels(*port_labels).set(state)
-
-                # Device mode
-                port_mode = port_data.get("curMode")
-                if port_mode is not None:
-                    metrics.device_mode.labels(*port_labels).set(port_mode)
-
-                # Device connected (based on portResistance - 65535 means not connected)
-                port_resistance = port_data.get("portResistance")
-                if port_resistance is not None:
-                    connected = 0 if port_resistance == 65535 else 1
-                    metrics.device_connected.labels(*port_labels).set(connected)
-
-                # Overcurrent status
-                overcurrent = port_data.get("overcurrentStatus")
-                if overcurrent is not None:
-                    metrics.device_overcurrent.labels(*port_labels).set(overcurrent)
-
-                # Abnormal state
-                abnormal = port_data.get("abnormalState")
-                if abnormal is not None:
-                    metrics.device_abnormal.labels(*port_labels).set(abnormal)
-
-            # Process sensors (AI controllers only)
-            sensors = device_info_data.get("sensors") or []
-            for sensor in sensors:
-                self._process_sensor(sensor, controller_id, current)
+            try:
+                self._collect_device(device, current, start_time)
+            except Exception:  # pylint: disable=broad-exception-caught
+                success = 0
+                logger.exception("Error reading one controller")
 
         # Clear stale metrics
         self._clear_stale_metrics(
@@ -308,6 +214,11 @@ class ACInfinityCollector:
             metrics.controller_humidity_trend,
             metrics.controller_mode,
             metrics.controller_last_seen,
+        )
+        self._clear_stale_metrics(
+            current["controller_version"],
+            "controller_version",
+            metrics.controller_version_info,
         )
         self._clear_stale_metrics(
             current["device"],
@@ -324,13 +235,134 @@ class ACInfinityCollector:
         for key, gauge in SENSOR_GAUGES.items():
             self._clear_stale_metrics(current[key], key, gauge)
 
-        metrics.last_scrape_success.set(1)
+        metrics.last_scrape_success.set(success)
         metrics.last_scrape_timestamp.set(start_time)
         logger.info(
             "Collection complete: %d controllers, %d devices",
             len(current["controller"]),
             len(current["device"]),
         )
+
+    def _collect_device(
+        self,
+        device: dict[str, Any],
+        current: dict[str, set[tuple]],
+        start_time: float,
+    ) -> None:
+        """Export one controller with its ports and sensors."""
+        controller_id = str(device.get("devId", ""))
+        controller_name = device.get("devName", "Unknown")
+        device_info_data = device.get("deviceInfo", {})
+
+        if not controller_id:
+            return
+
+        labels = (controller_id, controller_name)
+        current["controller"].add(labels)
+
+        # Controller info metric
+        metrics.controller_info.labels(*labels).set(1)
+
+        # Controller temperature (divide by 100 for Celsius)
+        temp = device_info_data.get("temperature")
+        if temp is not None:
+            metrics.controller_temperature.labels(*labels).set(temp / 100)
+
+        # Controller humidity (divide by 100 for percentage)
+        humidity = device_info_data.get("humidity")
+        if humidity is not None:
+            metrics.controller_humidity.labels(*labels).set(humidity / 100)
+
+        # Controller VPD (divide by 100 for kPa); the API key is "vpdnums"
+        vpd = device_info_data.get("vpdnums")
+        if vpd is not None:
+            metrics.controller_vpd.labels(*labels).set(vpd / 100)
+
+        # Temperature trend (0=stable, 1=rising, 2=falling)
+        t_trend = device_info_data.get("tTrend")
+        if t_trend is not None:
+            metrics.controller_temperature_trend.labels(*labels).set(t_trend)
+
+        # Humidity trend (0=stable, 1=rising, 2=falling)
+        h_trend = device_info_data.get("hTrend")
+        if h_trend is not None:
+            metrics.controller_humidity_trend.labels(*labels).set(h_trend)
+
+        # Controller mode
+        cur_mode = device_info_data.get("curMode")
+        if cur_mode is not None:
+            metrics.controller_mode.labels(*labels).set(cur_mode)
+
+        # Last seen timestamp - use current time when we successfully get data
+        metrics.controller_last_seen.labels(*labels).set(start_time)
+
+        # Version info (firmware, hardware, wifi)
+        firmware_version = device.get("firmwareVersion", "unknown")
+        hardware_version = device.get("hardwareVersion", "unknown")
+        wifi_name = device.get("wifiName", "unknown")
+        version_labels = (
+            *labels,
+            firmware_version,
+            hardware_version,
+            wifi_name,
+        )
+        current["controller_version"].add(version_labels)
+        metrics.controller_version_info.labels(*version_labels).set(1)
+
+        # Process ports (connected devices); standalone fans report null
+        ports = device_info_data.get("ports") or []
+        for port_data in ports:
+            port_num = str(port_data.get("port", ""))
+            port_name = port_data.get("portName", "Unknown")
+
+            if not port_num:
+                continue
+
+            port_labels = (controller_id, port_num, port_name)
+            current["device"].add(port_labels)
+
+            metrics.device_info.labels(*port_labels).set(1)
+
+            # Device speed (speak field, 0-10)
+            speed = port_data.get("speak")
+            if speed is not None:
+                metrics.device_speed.labels(*port_labels).set(speed)
+
+            # Device online status
+            online = port_data.get("online")
+            if online is not None:
+                metrics.device_online.labels(*port_labels).set(1 if online else 0)
+
+            # Device state
+            state = port_data.get("state")
+            if state is not None:
+                metrics.device_state.labels(*port_labels).set(state)
+
+            # Device mode
+            port_mode = port_data.get("curMode")
+            if port_mode is not None:
+                metrics.device_mode.labels(*port_labels).set(port_mode)
+
+            # Device connected (based on portResistance - 65535 means not connected)
+            port_resistance = port_data.get("portResistance")
+            if port_resistance is not None:
+                connected = 0 if port_resistance == 65535 else 1
+                metrics.device_connected.labels(*port_labels).set(connected)
+
+            # Overcurrent status
+            overcurrent = port_data.get("overcurrentStatus")
+            if overcurrent is not None:
+                metrics.device_overcurrent.labels(*port_labels).set(overcurrent)
+
+            # Abnormal state
+            abnormal = port_data.get("abnormalState")
+            if abnormal is not None:
+                metrics.device_abnormal.labels(*port_labels).set(abnormal)
+
+        # Process sensors (AI controllers only)
+        sensors = device_info_data.get("sensors") or []
+        for sensor in sensors:
+            self._process_sensor(sensor, controller_id, current)
 
     @staticmethod
     def _process_sensor(

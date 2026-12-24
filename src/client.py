@@ -62,7 +62,7 @@ class ACInfinityClient:
             logger.error("Authentication request failed: %s", e)
             return False
 
-    def get_devices(self) -> list[dict[str, Any]]:
+    def get_devices(self, reauthenticate: bool = True) -> list[dict[str, Any]]:
         """Fetch all devices from AC Infinity API."""
         if not self.token:
             if not self.authenticate():
@@ -77,11 +77,11 @@ class ACInfinityClient:
             )
 
             # Re-auth on 401
-            if response.status_code == 401:
+            if response.status_code == 401 and reauthenticate:
                 logger.warning("Token expired, re-authenticating")
                 if not self.authenticate():
                     return []
-                return self.get_devices()
+                return self.get_devices(reauthenticate=False)
 
             response.raise_for_status()
             data = response.json()
@@ -92,7 +92,7 @@ class ACInfinityClient:
                 )
                 return []
 
-            devices = data.get("data", [])
+            devices = data.get("data") or []
             logger.debug("Retrieved %d devices", len(devices))
             return devices
 
