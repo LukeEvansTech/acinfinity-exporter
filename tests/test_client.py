@@ -97,3 +97,13 @@ def test_get_devices_returns_nothing_on_failure(answer):
     client.token = "tok-1"
 
     assert client.get_devices() == []
+
+
+def test_get_devices_gives_up_when_a_fresh_token_is_also_refused():
+    """A 401 straight after a login must not log in again and again."""
+    client, session = make_client(
+        appUserLogin=reply(LOGIN_OK), devInfoListAll=reply(status=401)
+    )
+
+    assert client.get_devices() == []
+    assert len(session.named("appUserLogin")) == 2

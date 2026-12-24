@@ -155,3 +155,19 @@ def test_the_loop_survives_a_failing_cycle(monkeypatch):
     sync.run(interval=1)
 
     assert len(cycles) == 2
+
+
+def test_reading_gives_up_when_a_fresh_token_is_also_refused():
+    """A 401 straight after a login must not log in again and again."""
+    sync, session = make_sync(devInfoListAll=reply(status=401))
+
+    assert sync.sync_once() is False
+    assert len(session.named("appUserLogin")) == 1
+
+
+def test_writing_gives_up_when_a_fresh_token_is_also_refused():
+    """The same for the write, which would otherwise be sent repeatedly."""
+    sync, session = make_sync(addDevMode=reply(status=401))
+
+    assert sync.sync_once() is False
+    assert len(session.named("addDevMode")) == 2
