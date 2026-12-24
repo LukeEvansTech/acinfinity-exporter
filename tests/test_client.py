@@ -83,7 +83,7 @@ def test_get_devices_renews_an_expired_token():
 @pytest.mark.parametrize(
     "answer",
     [
-        reply(code=500, msg="busy"),
+        reply([{"devId": "1"}], code=500, msg="busy"),
         reply(status=503),
         raw_reply("not json"),
         requests.Timeout("slow"),
