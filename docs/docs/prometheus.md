@@ -8,9 +8,9 @@ Add the following to your `prometheus.yml`:
 
 ```yaml
 scrape_configs:
-  - job_name: 'acinfinity'
+  - job_name: "acinfinity"
     static_configs:
-      - targets: ['acinfinity-exporter:8000']
+      - targets: ["acinfinity-exporter:8000"]
     scrape_interval: 60s
 ```
 
@@ -20,12 +20,12 @@ Add additional labels for better organization:
 
 ```yaml
 scrape_configs:
-  - job_name: 'acinfinity'
+  - job_name: "acinfinity"
     static_configs:
-      - targets: ['acinfinity-exporter:8000']
+      - targets: ["acinfinity-exporter:8000"]
         labels:
-          env: 'production'
-          location: 'grow-tent'
+          env: "production"
+          location: "grow-tent"
     scrape_interval: 60s
 ```
 
@@ -54,8 +54,8 @@ services:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus_data:/prometheus
     command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
 
 volumes:
   prometheus_data:
@@ -63,10 +63,10 @@ volumes:
 
 ## Endpoints
 
-| Endpoint | Description |
-|----------|-------------|
-| `/metrics` | Prometheus metrics in text format |
-| `/health` | Health check endpoint (returns "OK") |
+| Endpoint   | Description                          |
+| ---------- | ------------------------------------ |
+| `/metrics` | Prometheus metrics in text format    |
+| `/health`  | Health check endpoint (returns "OK") |
 
 ## Grafana Dashboard
 
