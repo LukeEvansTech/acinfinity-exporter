@@ -36,7 +36,7 @@ Complete example running both the exporter and Prometheus:
 ```yaml
 services:
   acinfinity-exporter:
-    image: ghcr.io/lukeeevanstech/acinfinity-exporter:latest
+    image: ghcr.io/lukeevanstech/acinfinity-exporter:1.1.7
     container_name: acinfinity-exporter
     restart: unless-stopped
     environment:

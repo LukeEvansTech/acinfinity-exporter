@@ -48,7 +48,7 @@ Controls the verbosity of logging output. Valid values:
 ```yaml
 services:
   acinfinity-exporter:
-    image: ghcr.io/lukeeevanstech/acinfinity-exporter:latest
+    image: ghcr.io/lukeevanstech/acinfinity-exporter:1.1.7
     environment:
       ACINFINITY_EMAIL: your@email.com
       ACINFINITY_PASSWORD: yourpassword
