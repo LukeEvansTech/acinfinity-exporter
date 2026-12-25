@@ -4,13 +4,13 @@ The exporter is configured using environment variables.
 
 ## Environment Variables
 
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `ACINFINITY_EMAIL` | Yes | - | AC Infinity account email |
-| `ACINFINITY_PASSWORD` | Yes | - | AC Infinity account password |
-| `METRICS_PORT` | No | 8000 | Port to expose metrics |
-| `POLL_INTERVAL` | No | 60 | Seconds between API polls |
-| `LOG_LEVEL` | No | INFO | Logging level |
+| Variable              | Required | Default | Description                  |
+| --------------------- | -------- | ------- | ---------------------------- |
+| `ACINFINITY_EMAIL`    | Yes      | -       | AC Infinity account email    |
+| `ACINFINITY_PASSWORD` | Yes      | -       | AC Infinity account password |
+| `METRICS_PORT`        | No       | 8000    | Port to expose metrics       |
+| `POLL_INTERVAL`       | No       | 60      | Seconds between API polls    |
+| `LOG_LEVEL`           | No       | INFO    | Logging level                |
 
 ## Required Variables
 
@@ -48,7 +48,7 @@ Controls the verbosity of logging output. Valid values:
 ```yaml
 services:
   acinfinity-exporter:
-    image: ghcr.io/lukeeevanstech/acinfinity-exporter:latest
+    image: ghcr.io/lukeevanstech/acinfinity-exporter:1.1.7
     environment:
       ACINFINITY_EMAIL: your@email.com
       ACINFINITY_PASSWORD: yourpassword

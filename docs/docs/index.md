@@ -14,7 +14,7 @@ docker run -d \
   -p 8000:8000 \
   -e ACINFINITY_EMAIL=your@email.com \
   -e ACINFINITY_PASSWORD=yourpassword \
-  ghcr.io/lukeeevanstech/acinfinity-exporter:latest
+  ghcr.io/lukeevanstech/acinfinity-exporter:1.1.7
 ```
 
 ## Features
