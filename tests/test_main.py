@@ -1,27 +1,34 @@
 """Tests for the HTTP endpoints and the environment handling."""
 
+import http.client
 import os
+import socket
 import subprocess
 import sys
 import threading
 import urllib.error
 import urllib.request
-from http.server import HTTPServer
 
 import pytest
 from src import metrics
-from src.main import MetricsHandler, get_env_var
+from src.main import MetricsHandler, create_server, get_env_var
+
+
+@pytest.fixture(name="port")
+def fixture_port():
+    """Run the exporter's server on a free loopback port."""
+    server = create_server("127.0.0.1", 0)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield server.server_port
+    server.shutdown()
+    server.server_close()
 
 
 @pytest.fixture(name="base_url")
-def fixture_base_url():
-    """Serve the handler on a free loopback port."""
-    server = HTTPServer(("127.0.0.1", 0), MetricsHandler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    yield f"http://127.0.0.1:{server.server_port}"
-    server.shutdown()
-    server.server_close()
+def fixture_base_url(port):
+    """Return the address of the running server."""
+    return f"http://127.0.0.1:{port}"
 
 
 def test_endpoints(base_url, monkeypatch):
@@ -36,6 +43,27 @@ def test_endpoints(base_url, monkeypatch):
         with urllib.request.urlopen(f"{base_url}/nope"):
             pass
     assert error.value.code == 404
+
+
+def test_health_answers_while_another_connection_is_idle(port):
+    """Each connection has its own thread."""
+    with socket.create_connection(("127.0.0.1", port), timeout=5):
+        client = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            client.request("GET", "/health")
+            response = client.getresponse()
+            assert response.status == 200
+            assert response.read() == b"OK"
+        finally:
+            client.close()
+
+
+def test_an_idle_connection_is_closed(port, monkeypatch):
+    """The server ends a connection that sends nothing within the timeout."""
+    assert MetricsHandler.timeout == 10
+    monkeypatch.setattr(MetricsHandler, "timeout", 0.2)
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as idle:
+        assert idle.recv(1) == b""
 
 
 def test_a_missing_required_variable_stops_the_exporter(monkeypatch):
