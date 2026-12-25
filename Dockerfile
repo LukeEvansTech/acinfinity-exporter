@@ -11,10 +11,9 @@ USER 65534:65534
 
 EXPOSE 8000
 
-# Health check via TCP socket on the metrics port — no extra dependencies, and
-# it works for any listener without assuming an HTTP path exists.
+# Health check requests /health on the metrics port — no extra dependencies.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-    CMD ["python", "-c", "import socket;s=socket.socket();s.settimeout(2);s.connect(('127.0.0.1',8000));s.close()"]
+    CMD ["python", "-c", "import http.client,os,sys;c=http.client.HTTPConnection('127.0.0.1',int(os.environ.get('METRICS_PORT','8000')),timeout=2);c.request('GET','/health');sys.exit(c.getresponse().status!=200)"]
 
 # Default entrypoint runs the exporter
 # Override with: python -m src.fan_sync for fan sync controller

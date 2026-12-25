@@ -4,7 +4,7 @@ import logging
 import os
 import signal
 import sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest
 
@@ -16,6 +16,9 @@ logger = logging.getLogger(__name__)
 
 class MetricsHandler(BaseHTTPRequestHandler):
     """HTTP handler for /metrics and /health endpoints."""
+
+    # Seconds to wait for a client before its connection is closed
+    timeout = 10
 
     # pylint: disable-next=redefined-builtin
     def log_message(self, format: str, *args) -> None:
@@ -50,6 +53,15 @@ class MetricsHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/plain")
         self.end_headers()
         self.wfile.write(b"OK")
+
+
+def create_server(host: str, port: int) -> ThreadingHTTPServer:
+    """Create the HTTP server, which handles each connection in its own thread.
+
+    Scrapes need no lock of their own: they only read the registry, which
+    prometheus_client guards, and never call the AC Infinity API.
+    """
+    return ThreadingHTTPServer((host, port), MetricsHandler)
 
 
 def get_env_var(name: str, default: str | None = None, required: bool = False) -> str:
@@ -106,7 +118,7 @@ def main() -> None:
         collector.collect()
 
         # Start HTTP server
-        server = HTTPServer(("0.0.0.0", port), MetricsHandler)
+        server = create_server("0.0.0.0", port)
         logger.info("HTTP server listening on port %d", port)
 
         server.serve_forever()
