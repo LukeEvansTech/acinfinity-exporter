@@ -1,5 +1,24 @@
 # Installation
 
+## Optional image verification
+
+To verify a release before running it, copy the full multi-platform digest
+(including `sha256:`) from the package version. Use the digest of the image
+index, since the build attests the whole index. Sign in to the GitHub CLI
+and export `ACINFINITY_EMAIL` and `ACINFINITY_PASSWORD` in your shell first.
+
+```bash
+read -r -p 'Release digest: ' digest &&
+  image="ghcr.io/lukeevanstech/acinfinity-exporter@${digest}" &&
+  gh attestation verify "oci://$image" --repo LukeEvansTech/acinfinity-exporter &&
+  docker run -d --name acinfinity-exporter -p 8000:8000 \
+    -e ACINFINITY_EMAIL -e ACINFINITY_PASSWORD "$image"
+```
+
+This starts the verified image only if the check succeeds. For Compose,
+use that same full image reference including the digest as the `image` value.
+Skip the tagged Docker command below if you already started the exporter.
+
 ## Docker
 
 The simplest way to run the exporter is with Docker:

@@ -157,6 +157,7 @@ The fan sync controller automatically keeps intake fan speed synchronized to a p
 
 ```bash
 docker run -d \
+  --entrypoint python --no-healthcheck \
   --name acinfinity-fan-sync \
   -e ACINFINITY_EMAIL=your@email.com \
   -e ACINFINITY_PASSWORD=yourpassword \
@@ -164,7 +165,7 @@ docker run -d \
   -e INTAKE_CONTROLLER="Garage Comms Rack" \
   -e INTAKE_RATIO=0.85 \
   ghcr.io/lukeevanstech/acinfinity-exporter:1.1.7 \
-  python -m src.fan_sync
+  -m src.fan_sync
 ```
 
 ### Kubernetes Deployment
