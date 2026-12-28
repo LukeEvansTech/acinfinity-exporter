@@ -26,6 +26,6 @@ concurrency:
 
 jobs:
   docs:
-    uses: LukeEvansTech/shared-workflows/.github/workflows/zensical.yml@ef4127089d30832c47c25c59ee3323e45a8df39f # v1
+    uses: LukeEvansTech/shared-workflows/.github/workflows/zensical.yml@7f868713dd54e27204f2ea16f01f72404c133039 # v1
     with:
       publish: ${{ github.event_name != 'pull_request' }}
