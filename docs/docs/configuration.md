@@ -30,7 +30,7 @@ The port on which the exporter listens for HTTP requests. Defaults to `8000`.
 
 ### POLL_INTERVAL
 
-How often (in seconds) to poll the AC Infinity API for new data. Defaults to `60` seconds.
+How often (in seconds) to poll the AC Infinity API for new data. Defaults to `60` seconds. The exporter does not start with a value below `1`.
 
 Note: Setting this too low may result in rate limiting from the AC Infinity API.
 

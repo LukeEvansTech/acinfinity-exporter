@@ -15,6 +15,8 @@ from urllib.parse import urlencode
 
 import requests
 
+from .config import get_interval
+
 logger = logging.getLogger(__name__)
 
 API_BASE = "https://www.acinfinityserver.com"
@@ -407,7 +409,7 @@ def main() -> None:
     intake_controller = get_env("INTAKE_CONTROLLER", required=True)
     intake_port = int(get_env("INTAKE_PORT", "1"))
     intake_ratio = float(get_env("INTAKE_RATIO", "0.85"))
-    sync_interval = int(get_env("SYNC_INTERVAL", "60"))
+    sync_interval = get_interval("SYNC_INTERVAL", 60)
 
     # Build config
     sync_config = SyncConfig(
