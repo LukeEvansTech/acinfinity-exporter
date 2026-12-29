@@ -153,6 +153,8 @@ The fan sync controller automatically keeps intake fan speed synchronized to a p
 | `SYNC_INTERVAL`       | No       | 60      | Seconds between sync checks                  |
 | `LOG_LEVEL`           | No       | INFO    | Logging level                                |
 
+The intake and the exhaust must be different fans. If both are on one controller, set at least one of the two ports; fan sync does not start when both settings name the same port.
+
 ### Running Fan Sync
 
 ```bash
