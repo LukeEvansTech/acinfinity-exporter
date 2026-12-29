@@ -5,6 +5,8 @@ import threading
 import time
 from typing import Any
 
+from prometheus_client import Gauge
+
 from . import metrics
 from .client import ACInfinityClient
 
@@ -117,6 +119,20 @@ def scale_value(value: int | float, precision: int) -> float:
     if precision <= 1:
         return float(value)
     return value / (10 ** (precision - 1))
+
+
+def set_or_remove(gauge: Gauge, labels: tuple, value: float | None) -> None:
+    """Export a reading, or drop its series when the API left the reading out.
+
+    Without the removal the last value would stay on /metrics and look current.
+    """
+    if value is not None:
+        gauge.labels(*labels).set(value)
+        return
+    try:
+        gauge.remove(*labels)
+    except KeyError:
+        pass
 
 
 class ACInfinityCollector:
@@ -263,35 +279,23 @@ class ACInfinityCollector:
         # Controller info metric
         metrics.controller_info.labels(*labels).set(1)
 
-        # Controller temperature (divide by 100 for Celsius)
-        temp = device_info_data.get("temperature")
-        if temp is not None:
-            metrics.controller_temperature.labels(*labels).set(temp / 100)
+        # Temperature (Celsius), humidity (%) and VPD (kPa) arrive in hundredths;
+        # the API key for VPD is "vpdnums".
+        for gauge, field in (
+            (metrics.controller_temperature, "temperature"),
+            (metrics.controller_humidity, "humidity"),
+            (metrics.controller_vpd, "vpdnums"),
+        ):
+            raw = device_info_data.get(field)
+            set_or_remove(gauge, labels, None if raw is None else raw / 100)
 
-        # Controller humidity (divide by 100 for percentage)
-        humidity = device_info_data.get("humidity")
-        if humidity is not None:
-            metrics.controller_humidity.labels(*labels).set(humidity / 100)
-
-        # Controller VPD (divide by 100 for kPa); the API key is "vpdnums"
-        vpd = device_info_data.get("vpdnums")
-        if vpd is not None:
-            metrics.controller_vpd.labels(*labels).set(vpd / 100)
-
-        # Temperature trend (0=stable, 1=rising, 2=falling)
-        t_trend = device_info_data.get("tTrend")
-        if t_trend is not None:
-            metrics.controller_temperature_trend.labels(*labels).set(t_trend)
-
-        # Humidity trend (0=stable, 1=rising, 2=falling)
-        h_trend = device_info_data.get("hTrend")
-        if h_trend is not None:
-            metrics.controller_humidity_trend.labels(*labels).set(h_trend)
-
-        # Controller mode
-        cur_mode = device_info_data.get("curMode")
-        if cur_mode is not None:
-            metrics.controller_mode.labels(*labels).set(cur_mode)
+        # Trends (0=stable, 1=rising, 2=falling) and controller mode
+        for gauge, field in (
+            (metrics.controller_temperature_trend, "tTrend"),
+            (metrics.controller_humidity_trend, "hTrend"),
+            (metrics.controller_mode, "curMode"),
+        ):
+            set_or_remove(gauge, labels, device_info_data.get(field))
 
         # Last seen timestamp - use current time when we successfully get data
         metrics.controller_last_seen.labels(*labels).set(start_time)
@@ -323,41 +327,31 @@ class ACInfinityCollector:
 
             metrics.device_info.labels(*port_labels).set(1)
 
-            # Device speed (speak field, 0-10)
-            speed = port_data.get("speak")
-            if speed is not None:
-                metrics.device_speed.labels(*port_labels).set(speed)
+            # Speed (the "speak" field, 0-10), state, mode and fault readings
+            for gauge, field in (
+                (metrics.device_speed, "speak"),
+                (metrics.device_state, "state"),
+                (metrics.device_mode, "curMode"),
+                (metrics.device_overcurrent, "overcurrentStatus"),
+                (metrics.device_abnormal, "abnormalState"),
+            ):
+                set_or_remove(gauge, port_labels, port_data.get(field))
 
             # Device online status
             online = port_data.get("online")
-            if online is not None:
-                metrics.device_online.labels(*port_labels).set(1 if online else 0)
-
-            # Device state
-            state = port_data.get("state")
-            if state is not None:
-                metrics.device_state.labels(*port_labels).set(state)
-
-            # Device mode
-            port_mode = port_data.get("curMode")
-            if port_mode is not None:
-                metrics.device_mode.labels(*port_labels).set(port_mode)
+            set_or_remove(
+                metrics.device_online,
+                port_labels,
+                None if online is None else int(bool(online)),
+            )
 
             # Device connected (based on portResistance - 65535 means not connected)
-            port_resistance = port_data.get("portResistance")
-            if port_resistance is not None:
-                connected = 0 if port_resistance == 65535 else 1
-                metrics.device_connected.labels(*port_labels).set(connected)
-
-            # Overcurrent status
-            overcurrent = port_data.get("overcurrentStatus")
-            if overcurrent is not None:
-                metrics.device_overcurrent.labels(*port_labels).set(overcurrent)
-
-            # Abnormal state
-            abnormal = port_data.get("abnormalState")
-            if abnormal is not None:
-                metrics.device_abnormal.labels(*port_labels).set(abnormal)
+            resistance = port_data.get("portResistance")
+            set_or_remove(
+                metrics.device_connected,
+                port_labels,
+                None if resistance is None else int(resistance != 65535),
+            )
 
         # Process sensors (AI controllers only)
         sensors = device_info_data.get("sensors") or []
