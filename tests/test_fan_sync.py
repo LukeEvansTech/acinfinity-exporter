@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
-from src.fan_sync import ACInfinityFanSync, FanConfig, SyncConfig
+from src.fan_sync import ACInfinityFanSync, FanConfig, SyncConfig, main
 
 from .fakes import FakeSession, raw_reply, reply
 
@@ -170,3 +170,70 @@ def test_writing_gives_up_when_a_fresh_token_is_also_refused():
 
     assert sync.sync_once() is False
     assert len(session.named("addDevMode")) == 2
+
+
+@pytest.mark.parametrize(
+    "devices, exhaust, intake, written",
+    [
+        ([device("11", "Main", 10)], ("Main", 1), ("Main", 1), None),
+        (
+            [device("11", "Main", 10), device("11", "Comms", 10)],
+            ("Main", 1),
+            ("Comms", 1),
+            None,
+        ),
+        (
+            [device("11", "Main", 10), device("22", "Comms", 1)],
+            ("Main", 1),
+            ("Comms", 1),
+            ("22", "1"),
+        ),
+        ([device("11", "Main", 10)], ("Main", 1), ("Main", 2), ("11", "2")),
+    ],
+    ids=["same-port", "two-names-one-device", "two-controllers", "two-ports"],
+)
+def test_the_exhaust_fan_is_never_the_one_that_is_set(
+    devices, exhaust, intake, written
+):
+    """Syncing a fan to itself would slow it down on every cycle."""
+    sync, session = make_sync(devInfoListAll=reply(devices))
+    sync.sync_config.exhaust = FanConfig(*exhaust)
+    sync.sync_config.intake = FanConfig(*intake)
+
+    assert sync.sync_once() is (written is not None)
+    sent = [parse_qs(urlsplit(url).query) for _, url, _ in session.named("addDevMode")]
+    targets = [(query["devId"][0], query["port"][0]) for query in sent]
+    assert targets == ([written] if written else [])
+
+
+@pytest.mark.parametrize(
+    "intake, intake_port, starts",
+    [("Main", None, False), ("Main", "2", True), ("Comms", None, True)],
+    ids=["same-port", "two-ports", "two-controllers"],
+)
+def test_start_is_refused_when_both_fans_are_one_port(
+    intake, intake_port, starts, monkeypatch, caplog
+):
+    """Both ports default to 1, so one controller name used twice is enough."""
+    for name, value in {
+        "ACINFINITY_EMAIL": "me@example.com",
+        "ACINFINITY_PASSWORD": "secret",
+        "EXHAUST_CONTROLLER": "Main",
+        "INTAKE_CONTROLLER": intake,
+    }.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("EXHAUST_PORT", raising=False)
+    monkeypatch.delenv("INTAKE_PORT", raising=False)
+    if intake_port:
+        monkeypatch.setenv("INTAKE_PORT", intake_port)
+    logins = []
+    # A refused login ends main() here in the cases that may start.
+    monkeypatch.setattr(
+        ACInfinityFanSync, "authenticate", lambda _self: logins.append(1)
+    )
+
+    with pytest.raises(SystemExit):
+        main()
+
+    assert bool(logins) is starts
+    assert ("INTAKE_PORT" in caplog.text) is not starts

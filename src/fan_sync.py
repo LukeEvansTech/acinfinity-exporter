@@ -282,6 +282,7 @@ class ACInfinityFanSync:
 
         return speed
 
+    # pylint: disable-next=too-many-return-statements
     def sync_once(self) -> bool:
         """Perform one sync cycle."""
         devices = self.get_devices()
@@ -309,6 +310,15 @@ class ACInfinityFanSync:
                 "Intake controller '%s' not found",
                 self.sync_config.intake.controller_name,
             )
+            return False
+
+        # Two names can still lead to one device, so compare what was found.
+        intake_id = str(intake_controller.get("devId"))
+        if (intake_id, self.sync_config.intake.port) == (
+            str(exhaust_controller.get("devId")),
+            self.sync_config.exhaust.port,
+        ):
+            logger.error("Intake and exhaust are the same port, not setting a speed")
             return False
 
         # Get current exhaust speed
@@ -343,7 +353,6 @@ class ACInfinityFanSync:
             return True
 
         # Set intake speed
-        intake_id = str(intake_controller.get("devId"))
         return self.set_device_speed(
             intake_id,
             self.sync_config.intake.port,
@@ -417,6 +426,16 @@ def main() -> None:
         intake=FanConfig(controller_name=intake_controller, port=intake_port),
         intake_ratio=intake_ratio,
     )
+
+    # The sync would read its own last write and slow the fan down every cycle.
+    if sync_config.intake == sync_config.exhaust:
+        logger.error(
+            "Intake and exhaust are both port %d of '%s'. "
+            "Set EXHAUST_PORT and INTAKE_PORT to different ports.",
+            intake_port,
+            intake_controller,
+        )
+        sys.exit(1)
 
     # Create sync controller
     fan_sync = ACInfinityFanSync(email, password, sync_config)
