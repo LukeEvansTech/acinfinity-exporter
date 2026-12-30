@@ -1,6 +1,6 @@
 # Metrics
 
-The exporter exposes the following Prometheus metrics.
+The exporter exposes the following Prometheus metrics. If the API leaves a reading out of an answer, its series is absent until the reading returns.
 
 ## Controller Metrics
 

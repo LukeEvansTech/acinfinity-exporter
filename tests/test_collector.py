@@ -214,3 +214,60 @@ def test_a_bad_controller_does_not_hide_the_others_or_leave_old_series():
     assert sample("last_scrape_success") == 0
     labels |= {"hardware_version": "unknown", "wifi_name": "unknown"}
     assert sample("controller_version_info", firmware_version="1.0", **labels) is None
+
+
+def test_a_reading_that_disappears_is_dropped_until_it_returns():
+    """The last value must not stay on the endpoint as if it were current."""
+
+    def payload(info, port):
+        port = {"port": 1, "portName": "Fan", **port}
+        return [controller(ports=[port], **info)]
+
+    readings = {
+        "controller_temperature_celsius": ("temperature", 2345, 23.45),
+        "controller_humidity_percent": ("humidity", 5510, 55.1),
+        "controller_vpd_kpa": ("vpdnums", 128, 1.28),
+        "controller_temperature_trend": ("tTrend", 1, 1),
+        "controller_humidity_trend": ("hTrend", 2, 2),
+        "controller_mode": ("curMode", 3, 3),
+    }
+    port_readings = {
+        "device_speed": ("speak", 7, 7),
+        "device_online": ("online", 1, 1),
+        "device_state": ("state", 1, 1),
+        "device_mode": ("curMode", 2, 2),
+        "device_connected": ("portResistance", 3300, 1),
+        "device_overcurrent": ("overcurrentStatus", 1, 1),
+        "device_abnormal": ("abnormalState", 4, 4),
+    }
+    labels = {"controller_id": "c1", "controller_name": "Tent"}
+    port_labels = {"controller_id": "c1", "port": "1", "device_name": "Fan"}
+    info = {field: raw for field, raw, _ in readings.values()}
+    port = {field: raw for field, raw, _ in port_readings.values()}
+    full = payload(info, port)
+    collector = ACInfinityCollector(
+        StubClient(full, payload({"humidity": 0}, {"speak": 0}), full)
+    )
+
+    def exported():
+        return {
+            **{name: sample(name, **labels) for name in readings},
+            **{name: sample(name, **port_labels) for name in port_readings},
+        }
+
+    expected = {name: r[2] for name, r in (readings | port_readings).items()}
+    collector.collect()
+    assert exported() == expected
+
+    # Zero is a reading. Everything else was left out of this answer.
+    collector.collect()
+    assert exported() == {
+        **dict.fromkeys(expected),
+        "controller_humidity_percent": 0,
+        "device_speed": 0,
+    }
+    assert sample("controller_info", **labels) == 1
+    assert sample("last_scrape_success") == 1
+
+    collector.collect()
+    assert exported() == expected
