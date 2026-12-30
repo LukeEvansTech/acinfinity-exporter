@@ -63,7 +63,7 @@ A Prometheus exporter for AC Infinity UIS controllers (grow tent fans and enviro
 | `ACINFINITY_EMAIL`    | Yes      | -       | AC Infinity account email                   |
 | `ACINFINITY_PASSWORD` | Yes      | -       | AC Infinity account password                |
 | `METRICS_PORT`        | No       | 8000    | Port to expose metrics                      |
-| `POLL_INTERVAL`       | No       | 60      | Seconds between API polls                   |
+| `POLL_INTERVAL`       | No       | 60      | Seconds between API polls, 1 or more        |
 | `LOG_LEVEL`           | No       | INFO    | Logging level (DEBUG, INFO, WARNING, ERROR) |
 
 ## Usage
@@ -150,7 +150,7 @@ The fan sync controller automatically keeps intake fan speed synchronized to a p
 | `INTAKE_CONTROLLER`   | Yes      | -       | Name of intake controller (as shown in app)  |
 | `INTAKE_PORT`         | No       | 1       | Port number of intake fan (1-4)              |
 | `INTAKE_RATIO`        | No       | 0.85    | Intake speed ratio (0.85 = 85% of exhaust)   |
-| `SYNC_INTERVAL`       | No       | 60      | Seconds between sync checks                  |
+| `SYNC_INTERVAL`       | No       | 60      | Seconds between sync checks, 1 or more       |
 | `LOG_LEVEL`           | No       | INFO    | Logging level                                |
 
 ### Running Fan Sync

@@ -10,6 +10,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest
 
 from .client import ACInfinityClient
 from .collector import ACInfinityCollector
+from .config import get_interval
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +87,7 @@ def main() -> None:
     email = get_env_var("ACINFINITY_EMAIL", required=True)
     password = get_env_var("ACINFINITY_PASSWORD", required=True)
     port = int(get_env_var("METRICS_PORT", "8000"))
-    poll_interval = int(get_env_var("POLL_INTERVAL", "60"))
+    poll_interval = get_interval("POLL_INTERVAL", 60)
 
     logger.info("Starting AC Infinity Prometheus Exporter")
     logger.info("Metrics port: %d, Poll interval: %ds", port, poll_interval)
