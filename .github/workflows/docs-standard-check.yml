@@ -18,4 +18,4 @@ permissions:
 
 jobs:
   drift:
-    uses: LukeEvansTech/shared-workflows/.github/workflows/zensical-drift-check.yml@5d4a93a8fd2710d91a93576dab0eccc898fb827f # v1
+    uses: LukeEvansTech/shared-workflows/.github/workflows/zensical-drift-check.yml@af52b219da982820d8f5c3b084c33d71a20352f8 # v1
