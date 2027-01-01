@@ -16,6 +16,6 @@ permissions:
 
 jobs:
   lint:
-    uses: LukeEvansTech/shared-workflows/.github/workflows/super-linter.yml@7e3a0f9a62c55d6821b2d205fd28f90ebd0a6fac # v1
+    uses: LukeEvansTech/shared-workflows/.github/workflows/super-linter.yml@b812bd14a00a8f2dba134dbadc398540eb52de71 # v1
     with:
       soft-launch: false
