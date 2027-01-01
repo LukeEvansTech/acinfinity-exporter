@@ -29,7 +29,7 @@ docker run -d \
   -p 8000:8000 \
   -e ACINFINITY_EMAIL=your@email.com \
   -e ACINFINITY_PASSWORD=yourpassword \
-  ghcr.io/lukeevanstech/acinfinity-exporter:1.1.7
+  ghcr.io/lukeevanstech/acinfinity-exporter:1.1.8
 ```
 
 ## Docker Compose
@@ -39,7 +39,7 @@ For a more maintainable setup, use Docker Compose:
 ```yaml
 services:
   acinfinity-exporter:
-    image: ghcr.io/lukeevanstech/acinfinity-exporter:1.1.7
+    image: ghcr.io/lukeevanstech/acinfinity-exporter:1.1.8
     container_name: acinfinity-exporter
     restart: unless-stopped
     ports:
