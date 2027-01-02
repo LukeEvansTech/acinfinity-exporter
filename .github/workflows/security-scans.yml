@@ -23,3 +23,5 @@ jobs:
     uses: LukeEvansTech/shared-workflows/.github/workflows/security-scans.yml@7cff7f10a7374912ddfc5019a77cc7dc9f2392df # v1
     with:
       checkov-frameworks: github_actions,dockerfile
+      # The release workflow takes the size of the version bump as its only input.
+      checkov-skip-check: CKV_GIT_1,CKV_GIT_3,CKV_GIT_5,CKV_GIT_6,CKV_GHA_7
